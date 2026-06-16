@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BigQuery Release Notes Hub</title>
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="brand">
+                <div class="brand-logo">
+                    <i class="fa-solid fa-database animate-pulse"></i>
+                </div>
+                <div class="brand-info">
+                    <h1>BigQuery</h1>
+                    <span>Release Notes Hub</span>
+                </div>
+            </div>
+
+            <!-- Search & Filter Controls -->
+            <div class="controls-section">
+                <div class="search-box">
+                    <i class="fa-solid fa-magnifying-glass search-icon"></i>
+                    <input type="text" id="searchInput" placeholder="Search updates...">
+                    <button id="clearSearch" class="clear-btn" style="display:none;"><i class="fa-solid fa-xmark"></i></button>
+                </div>
+
+                <div class="filter-group">
+                    <label>Filter by Category</label>
+                    <div class="tag-filters">
+                        <button class="tag-filter active" data-type="all">All</button>
+                        <button class="tag-filter" data-type="feature"><span class="dot feature"></span>Features</button>
+                        <button class="tag-filter" data-type="issue"><span class="dot issue"></span>Issues</button>
+                        <button class="tag-filter" data-type="deprecation"><span class="dot deprecation"></span>Deprecations</button>
+                        <button class="tag-filter" data-type="change"><span class="dot change"></span>Changes</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Date Navigation List -->
+            <div class="nav-section">
+                <h2>Release Dates</h2>
+                <div id="dateList" class="date-list">
+                    <!-- Loaded dynamically -->
+                    <div class="skeleton-date-item"></div>
+                    <div class="skeleton-date-item"></div>
+                    <div class="skeleton-date-item"></div>
+                </div>
+            </div>
+            
+            <div class="sidebar-footer">
+                <p>Created with Flask & HTML5</p>
+                <div class="theme-toggle" id="themeToggleBtn">
+                    <i class="fa-solid fa-moon"></i>
+                    <span>Dark Mode</span>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-content">
+            <!-- Header -->
+            <header class="app-header">
+                <div class="header-title-container">
+                    <h2 id="currentFeedTitle">All Updates</h2>
+                    <span id="updateCountBadge" class="count-badge">0 items</span>
+                </div>
+                <div class="header-actions">
+                    <button id="refreshBtn" class="btn btn-primary">
+                        <i class="fa-solid fa-rotate-right" id="refreshIcon"></i>
+                        <span>Refresh Feed</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Alerts Container -->
+            <div id="alertContainer" class="alert-container"></div>
+
+            <!-- Feed Content -->
+            <section class="feed-section" id="feedSection">
+                <!-- Skeleton loader -->
+                <div class="skeleton-card">
+                    <div class="skeleton-header"></div>
+                    <div class="skeleton-body"></div>
+                    <div class="skeleton-body" style="width: 80%;"></div>
+                </div>
+                <div class="skeleton-card">
+                    <div class="skeleton-header"></div>
+                    <div class="skeleton-body"></div>
+                    <div class="skeleton-body" style="width: 60%;"></div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <!-- Twitter Composer Modal -->
+    <div class="modal-overlay" id="tweetModal">
+        <div class="modal-card">
+            <div class="modal-header">
+                <div class="modal-title">
+                    <i class="fa-brands fa-x-twitter"></i>
+                    <span>Compose Tweet</span>
+                </div>
+                <button class="close-btn" id="closeModalBtn">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div class="tweet-composer-card">
+                    <div class="avatar-col">
+                        <div class="mock-avatar">
+                            <i class="fa-solid fa-user-astronaut"></i>
+                        </div>
+                    </div>
+                    <div class="composer-col">
+                        <textarea id="tweetTextarea" maxlength="280" placeholder="What is happening?"></textarea>
+                        
+                        <div class="tweet-preview-container" style="display:none;">
+                            <span class="preview-label">Live Preview</span>
+                            <div class="tweet-preview-bubble" id="tweetPreview"></div>
+                        </div>
+
+                        <!-- Info tag for selected note -->
+                        <div class="selected-source-tag">
+                            <i class="fa-solid fa-link"></i>
+                            <span id="sourceNoteTitle">June 15, 2026</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <div class="composer-options">
+                    <div class="char-counter">
+                        <svg class="progress-ring" width="24" height="24">
+                            <circle class="progress-ring-circle-bg" stroke="#333" stroke-width="2" fill="transparent" r="10" cx="12" cy="12"/>
+                            <circle class="progress-ring-circle" id="progressRingCircle" stroke="#1d9bf0" stroke-width="2.5" fill="transparent" r="10" cx="12" cy="12"/>
+                        </svg>
+                        <span id="charCount">280</span>
+                    </div>
+                </div>
+                <div class="footer-actions">
+                    <button class="btn btn-secondary" id="copyTweetBtn">
+                        <i class="fa-regular fa-copy"></i> Copy Text
+                    </button>
+                    <button class="btn btn-twitter" id="postTweetBtn">
+                        <i class="fa-brands fa-x-twitter"></i> Post to X
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Celebration/Success Toast -->
+    <div class="toast-notification" id="toastNotification">
+        <div class="toast-icon success">
+            <i class="fa-solid fa-circle-check animate-bounce"></i>
+        </div>
+        <div class="toast-content">
+            <h3>Success!</h3>
+            <p id="toastMessage">Copied to clipboard</p>
+        </div>
+    </div>
+
+    <!-- Custom JS -->
+    <script src="/static/app.js"></script>
+</body>
+</html>
