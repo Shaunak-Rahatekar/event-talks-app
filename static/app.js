@@ -25,6 +25,7 @@ const DOM = {
     updateCountBadge: document.getElementById('updateCountBadge'),
     alertContainer: document.getElementById('alertContainer'),
     themeToggleBtn: document.getElementById('themeToggleBtn'),
+    exportCsvBtn: document.getElementById('exportCsvBtn'),
     
     // Modal Elements
     tweetModal: document.getElementById('tweetModal'),
@@ -280,6 +281,10 @@ function renderFeed() {
                         ${note.contentHtml}
                     </div>
                     <div class="card-actions">
+                        <button class="btn-copy-action" onclick="copyNoteToClipboard('${note.id}')">
+                            <i class="fa-regular fa-copy"></i>
+                            Copy Text
+                        </button>
                         <button class="btn-tweet-action" onclick="openTweetComposer('${note.id}')">
                             <i class="fa-brands fa-x-twitter"></i>
                             Tweet Update
@@ -419,6 +424,11 @@ function setupEventListeners() {
     // Refresh button
     DOM.refreshBtn.addEventListener('click', fetchReleaseNotes);
     
+    // Export CSV
+    if (DOM.exportCsvBtn) {
+        DOM.exportCsvBtn.addEventListener('click', exportToCsv);
+    }
+
     // Theme toggle
     DOM.themeToggleBtn.addEventListener('click', () => {
         if (state.theme === 'dark') {
@@ -505,6 +515,62 @@ function setupEventListeners() {
         DOM.tweetModal.classList.remove('active');
         showToast("Opened Twitter web intent! Mock post simulated.");
     });
+}
+
+// --- Utility: Copy Note Card Text to Clipboard ---
+window.copyNoteToClipboard = function(noteId) {
+    const note = state.notes.find(n => n.id === noteId);
+    if (!note) return;
+    
+    const textToCopy = `📢 BigQuery Update (${note.date}) [${note.originalType}]:\n${note.textContent}`;
+    
+    navigator.clipboard.writeText(textToCopy).then(() => {
+        showToast("Card text copied to clipboard!");
+    }).catch(err => {
+        console.error("Failed to copy card text:", err);
+        showToast("Failed to copy card text.", false);
+    });
+};
+
+// --- Utility: Export Filtered Updates to CSV ---
+function exportToCsv() {
+    if (state.filteredNotes.length === 0) {
+        showToast("No updates to export.", false);
+        return;
+    }
+    
+    let csvContent = "Date,Type,Description,Link\n";
+    
+    state.filteredNotes.forEach(note => {
+        const dateVal = `"${note.date.replace(/"/g, '""')}"`;
+        const typeVal = `"${note.originalType.replace(/"/g, '""')}"`;
+        const descVal = `"${note.textContent.replace(/\s+/g, ' ').replace(/"/g, '""').trim()}"`;
+        const linkVal = `"${note.link.replace(/"/g, '""')}"`;
+        
+        csvContent += `${dateVal},${typeVal},${descVal},${linkVal}\n`;
+    });
+    
+    // Create blob and download link
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    
+    let filename = "bigquery_release_notes";
+    if (state.activeFilters.date !== 'all') {
+        filename += `_${state.activeFilters.date.replace(/[^a-z0-9]/gi, '_').toLowerCase()}`;
+    }
+    if (state.activeFilters.category !== 'all') {
+        filename += `_${state.activeFilters.category}`;
+    }
+    filename += ".csv";
+    
+    link.setAttribute("download", filename);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    
+    showToast("Exported to CSV successfully!");
 }
 
 // --- Initialization ---

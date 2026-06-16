@@ -626,6 +626,7 @@ body.light-theme .app-header {
 .card-actions {
     display: flex;
     justify-content: flex-end;
+    gap: 8px;
     margin-top: 8px;
     opacity: 0;
     transform: translateY(4px);
@@ -657,6 +658,27 @@ body.light-theme .app-header {
     color: white;
     border-color: var(--twitter-color);
     box-shadow: 0 4px 10px var(--twitter-glow);
+}
+
+.btn-copy-action {
+    background-color: var(--border-color);
+    color: var(--text-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    padding: 6px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    transition: var(--transition);
+}
+
+.btn-copy-action:hover {
+    background-color: var(--bg-input);
+    color: var(--text-primary);
+    border-color: var(--border-hover);
 }
 
 /* --- Alerts & Notifications --- */
