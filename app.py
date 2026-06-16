@@ -8,12 +8,14 @@ app = Flask(__name__)
 FEED_URL = "https://docs.cloud.google.com/feeds/bigquery-release-notes.xml"
 
 def fetch_and_parse_feed():
+    is_cached = False
     try:
         response = requests.get(FEED_URL, timeout=10)
         response.raise_for_status()
         xml_data = response.text
     except Exception as e:
         print(f"Error fetching feed: {e}")
+        is_cached = True
         # Try to read local fallback cache if it exists, for offline robustness
         cache_path = os.path.join(os.path.dirname(__file__), "feed_cache.xml")
         if os.path.exists(cache_path):
@@ -71,7 +73,7 @@ def fetch_and_parse_feed():
             "content": content
         })
         
-    return entries
+    return entries, is_cached
 
 @app.route("/")
 def index():
@@ -80,10 +82,11 @@ def index():
 @app.route("/api/release-notes")
 def get_release_notes():
     try:
-        notes = fetch_and_parse_feed()
+        notes, is_cached = fetch_and_parse_feed()
         return jsonify({
             "success": True,
-            "data": notes
+            "data": notes,
+            "is_cached": is_cached
         })
     except Exception as e:
         return jsonify({

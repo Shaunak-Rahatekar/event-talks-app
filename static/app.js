@@ -26,6 +26,10 @@ const DOM = {
     alertContainer: document.getElementById('alertContainer'),
     themeToggleBtn: document.getElementById('themeToggleBtn'),
     exportCsvBtn: document.getElementById('exportCsvBtn'),
+    mobileMenuToggle: document.getElementById('mobileMenuToggle'),
+    exportFilteredBtn: document.getElementById('exportFilteredBtn'),
+    exportAllBtn: document.getElementById('exportAllBtn'),
+    clearAllFiltersBtn: document.getElementById('clearAllFiltersBtn'),
     
     // Modal Elements
     tweetModal: document.getElementById('tweetModal'),
@@ -125,6 +129,12 @@ async function fetchReleaseNotes() {
             throw new Error(json.error || "Failed to fetch feed data.");
         }
         
+        // Handle offline cache warning banner visibility
+        const offlineBanner = document.getElementById('offlineBanner');
+        if (offlineBanner) {
+            offlineBanner.style.display = json.is_cached ? 'flex' : 'none';
+        }
+        
         state.entries = json.data;
         
         // Process and parse all entries
@@ -171,6 +181,7 @@ function applyFilters() {
     });
     
     renderFeed();
+    updateActiveFiltersBar();
 }
 
 function selectDateFilter(dateVal) {
@@ -272,7 +283,7 @@ function renderFeed() {
             html += `
                 <div class="release-item-card" id="${note.id}">
                     <div class="card-top">
-                        <span class="badge ${badgeClass}">
+                        <span class="badge ${badgeClass}" onclick="selectBadgeCategory(event, '${note.type.toLowerCase()}')" style="cursor: pointer;" title="Filter by ${note.type}">
                             <span class="dot ${badgeClass}"></span>
                             ${note.originalType}
                         </span>
@@ -370,19 +381,20 @@ window.openTweetComposer = function(noteId) {
     const note = state.notes.find(n => n.id === noteId);
     if (!note) return;
     
-    // Format a beautiful tweet
-    // Clean tags or multiple spaces in text description
-    let rawText = note.textContent.replace(/\s+/g, ' ').trim();
-    if (rawText.length > 180) {
-        rawText = rawText.substring(0, 177) + "...";
-    }
+    state.activeTweetNote = note; // Track selected note for presets
     
-    const tweetText = `📢 BigQuery Update (${note.date}):\n\n[${note.originalType}] ${rawText}\n\nRead more here: ${note.link}`;
+    // Set default preset active
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+        if (btn.getAttribute('data-preset') === 'standard') {
+            btn.classList.add('active');
+        } else {
+            btn.classList.remove('active');
+        }
+    });
     
-    DOM.tweetTextarea.value = tweetText;
+    applyTweetFormat('standard');
+    
     DOM.sourceNoteTitle.textContent = `${note.date} - ${note.originalType}`;
-    
-    updateCharCounter();
     
     // Open Modal
     DOM.tweetModal.classList.add('active');
@@ -424,10 +436,57 @@ function setupEventListeners() {
     // Refresh button
     DOM.refreshBtn.addEventListener('click', fetchReleaseNotes);
     
-    // Export CSV
-    if (DOM.exportCsvBtn) {
-        DOM.exportCsvBtn.addEventListener('click', exportToCsv);
+    // Export Options
+    if (DOM.exportFilteredBtn) {
+        DOM.exportFilteredBtn.addEventListener('click', exportToCsv);
     }
+    if (DOM.exportAllBtn) {
+        DOM.exportAllBtn.addEventListener('click', exportAllToCsv);
+    }
+    
+    // Clear All Filters Button
+    if (DOM.clearAllFiltersBtn) {
+        DOM.clearAllFiltersBtn.addEventListener('click', clearAllFilters);
+    }
+    
+    // Mobile Navigation Toggle
+    if (DOM.mobileMenuToggle) {
+        const sidebar = document.querySelector('.sidebar');
+        // Create dynamic mobile overlay if it doesn't exist
+        let overlay = document.querySelector('.sidebar-overlay');
+        if (!overlay) {
+            overlay = document.createElement('div');
+            overlay.className = 'sidebar-overlay';
+            document.body.appendChild(overlay);
+        }
+        
+        DOM.mobileMenuToggle.addEventListener('click', () => {
+            sidebar.classList.toggle('active');
+            overlay.classList.toggle('active');
+        });
+        
+        overlay.addEventListener('click', () => {
+            sidebar.classList.remove('active');
+            overlay.classList.remove('active');
+        });
+        
+        // Hide sidebar drawer when clicking date items on mobile
+        DOM.dateList.addEventListener('click', (e) => {
+            if (e.target.closest('.date-item') && window.innerWidth <= 900) {
+                sidebar.classList.remove('active');
+                overlay.classList.remove('active');
+            }
+        });
+    }
+    
+    // Tweet preset formats
+    document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            applyTweetFormat(btn.getAttribute('data-preset'));
+        });
+    });
 
     // Theme toggle
     DOM.themeToggleBtn.addEventListener('click', () => {
@@ -571,6 +630,147 @@ function exportToCsv() {
     document.body.removeChild(link);
     
     showToast("Exported to CSV successfully!");
+}
+
+// --- Utility: Export All Updates to CSV ---
+function exportAllToCsv() {
+    if (state.notes.length === 0) {
+        showToast("No updates to export.", false);
+        return;
+    }
+    
+    let csvContent = "Date,Type,Description,Link\n";
+    
+    state.notes.forEach(note => {
+        const dateVal = `"${note.date.replace(/"/g, '""')}"`;
+        const typeVal = `"${note.originalType.replace(/"/g, '""')}"`;
+        const descVal = `"${note.textContent.replace(/\s+/g, ' ').replace(/"/g, '""').trim()}"`;
+        const linkVal = `"${note.link.replace(/"/g, '""')}"`;
+        
+        csvContent += `${dateVal},${typeVal},${descVal},${linkVal}\n`;
+    });
+    
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.setAttribute("href", url);
+    link.setAttribute("download", "bigquery_release_notes_all.csv");
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    
+    showToast("Exported all updates successfully!");
+}
+
+// --- Utility: Click-to-Filter Badge ---
+window.selectBadgeCategory = function(e, category) {
+    if (e && e.stopPropagation) e.stopPropagation();
+    
+    // Update tag filters active class
+    DOM.tagFilters.forEach(btn => {
+        if (btn.getAttribute('data-type') === category) {
+            btn.classList.add('active');
+        } else {
+            btn.classList.remove('active');
+        }
+    });
+    
+    state.activeFilters.category = category;
+    applyFilters();
+};
+
+// --- Utility: Active Filters Bar Rendering ---
+function updateActiveFiltersBar() {
+    const bar = document.getElementById('activeFiltersBar');
+    const list = document.getElementById('activeFiltersList');
+    
+    if (!bar || !list) return;
+    
+    list.innerHTML = '';
+    let activeCount = 0;
+    
+    // Check Date filter
+    if (state.activeFilters.date !== 'all') {
+        activeCount++;
+        createFilterPill(list, `Date: ${state.activeFilters.date}`, () => {
+            selectDateFilter('all');
+        });
+    }
+    
+    // Check Category filter
+    if (state.activeFilters.category !== 'all') {
+        activeCount++;
+        createFilterPill(list, `Type: ${state.activeFilters.category}`, () => {
+            window.selectBadgeCategory(null, 'all');
+        });
+    }
+    
+    // Check Search filter
+    if (state.activeFilters.search.trim() !== '') {
+        activeCount++;
+        const truncatedSearch = state.activeFilters.search.length > 15 
+            ? state.activeFilters.search.substring(0, 12) + '...' 
+            : state.activeFilters.search;
+        createFilterPill(list, `Search: "${truncatedSearch}"`, () => {
+            DOM.searchInput.value = '';
+            state.activeFilters.search = '';
+            DOM.clearSearch.style.display = 'none';
+            applyFilters();
+        });
+    }
+    
+    if (activeCount > 0) {
+        bar.style.display = 'flex';
+    } else {
+        bar.style.display = 'none';
+    }
+}
+
+function createFilterPill(parent, text, onRemove) {
+    const pill = document.createElement('div');
+    pill.className = 'filter-pill';
+    pill.innerHTML = `<span>${text}</span> <i class="fa-solid fa-xmark"></i>`;
+    pill.addEventListener('click', onRemove);
+    parent.appendChild(pill);
+}
+
+function clearAllFilters() {
+    state.activeFilters.date = 'all';
+    state.activeFilters.category = 'all';
+    state.activeFilters.search = '';
+    
+    DOM.searchInput.value = '';
+    DOM.clearSearch.style.display = 'none';
+    
+    DOM.tagFilters.forEach(b => {
+        if (b.getAttribute('data-type') === 'all') b.classList.add('active');
+        else b.classList.remove('active');
+    });
+    
+    selectDateFilter('all');
+}
+
+// --- Utility: Apply Tweet Presets ---
+function applyTweetFormat(presetType) {
+    const note = state.activeTweetNote;
+    if (!note) return;
+    
+    let rawText = note.textContent.replace(/\s+/g, ' ').trim();
+    let formattedText = '';
+    
+    if (presetType === 'standard') {
+        if (rawText.length > 180) rawText = rawText.substring(0, 177) + "...";
+        formattedText = `📢 BigQuery Update (${note.date}):\n\n[${note.originalType}] ${rawText}\n\nRead more here: ${note.link}`;
+    } else if (presetType === 'teaser') {
+        if (rawText.length > 120) rawText = rawText.substring(0, 117) + "...";
+        formattedText = `⚡ New BigQuery ${note.originalType} (${note.date}): ${rawText} ${note.link}`;
+    } else if (presetType === 'pitch') {
+        if (rawText.length > 150) rawText = rawText.substring(0, 147) + "...";
+        formattedText = `🚀 BigQuery released a new ${note.originalType.toLowerCase()} on ${note.date}! Look at this:\n\n👉 ${rawText}\n\nCheck it out: ${note.link}`;
+    }
+    
+    DOM.tweetTextarea.value = formattedText;
+    updateCharCounter();
 }
 
 // --- Initialization ---

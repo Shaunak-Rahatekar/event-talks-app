@@ -75,14 +75,24 @@
             <!-- Header -->
             <header class="app-header">
                 <div class="header-title-container">
+                    <button id="mobileMenuToggle" class="mobile-menu-toggle" aria-label="Toggle navigation menu">
+                        <i class="fa-solid fa-bars"></i>
+                    </button>
                     <h2 id="currentFeedTitle">All Updates</h2>
                     <span id="updateCountBadge" class="count-badge">0 items</span>
                 </div>
                 <div class="header-actions">
-                    <button id="exportCsvBtn" class="btn btn-secondary">
-                        <i class="fa-solid fa-file-csv"></i>
-                        <span>Export CSV</span>
-                    </button>
+                    <div class="export-dropdown" id="exportDropdown">
+                        <button class="btn btn-secondary dropdown-toggle" id="exportCsvBtn">
+                            <i class="fa-solid fa-file-csv"></i>
+                            <span>Export CSV</span>
+                            <i class="fa-solid fa-chevron-down dropdown-arrow"></i>
+                        </button>
+                        <div class="export-dropdown-content">
+                            <button id="exportFilteredBtn"><i class="fa-solid fa-filter"></i> Export Current View</button>
+                            <button id="exportAllBtn"><i class="fa-solid fa-globe"></i> Export All Updates</button>
+                        </div>
+                    </div>
                     <button id="refreshBtn" class="btn btn-primary">
                         <i class="fa-solid fa-rotate-right" id="refreshIcon"></i>
                         <span>Refresh Feed</span>
@@ -90,8 +100,23 @@
                 </div>
             </header>
 
+            <!-- Offline / Cached Banner -->
+            <div id="offlineBanner" class="offline-banner" style="display: none;">
+                <i class="fa-solid fa-wifi-slash animate-pulse"></i>
+                <span>Viewing Cached Data: You are currently offline or the feed is unavailable.</span>
+            </div>
+
             <!-- Alerts Container -->
             <div id="alertContainer" class="alert-container"></div>
+
+            <!-- Active Filters Bar -->
+            <div id="activeFiltersBar" class="active-filters-bar" style="display: none;">
+                <span class="active-filters-label">Active Filters:</span>
+                <div id="activeFiltersList" class="active-filters-list"></div>
+                <button id="clearAllFiltersBtn" class="clear-all-filters-btn">
+                    <i class="fa-solid fa-xmark"></i> Clear All
+                </button>
+            </div>
 
             <!-- Feed Content -->
             <section class="feed-section" id="feedSection">
@@ -132,6 +157,16 @@
                     <div class="composer-col">
                         <textarea id="tweetTextarea" maxlength="280" placeholder="What is happening?"></textarea>
                         
+                        <!-- Tweet presets -->
+                        <div class="tweet-presets">
+                            <span class="presets-label">Preset Formats:</span>
+                            <div class="preset-buttons">
+                                <button class="preset-btn active" data-preset="standard">📝 Standard</button>
+                                <button class="preset-btn" data-preset="teaser">⚡ Teaser</button>
+                                <button class="preset-btn" data-preset="pitch">🚀 Pitch</button>
+                            </div>
+                        </div>
+
                         <div class="tweet-preview-container" style="display:none;">
                             <span class="preview-label">Live Preview</span>
                             <div class="tweet-preview-bubble" id="tweetPreview"></div>
